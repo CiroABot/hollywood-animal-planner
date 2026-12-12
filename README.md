@@ -1,6 +1,6 @@
 # Hollywood Animal Planner — Custom Fork
 
-**Live Online Version:** [https://github.io](https://github.io)
+**Live Online Version:** [proholmes.github.io/hollywood-animal-planner](https://proholmes.github.io/hollywood-animal-planner)
 
 A customized fork of [Hollywood Animal Planner](https://github.com/userbig/hollywood-animal-planner) built on top of [oleksii-lukin's fork](https://github.com/oleksii-lukin/hollywood-animal-planner). For full base documentation and original features, please refer to the [original repository](https://github.com/userbig/hollywood-animal-planner).
 
