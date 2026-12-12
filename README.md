@@ -13,9 +13,14 @@ A customized fork of Hollywood Animal Planner built on top of oleksii-lukin's fo
 
 ## Running Locally
 
-bash
-npm install
-npm run dev
+Running locally is recommended if you want to use the optional LM Studio title generator (modern browsers block https:// websites from connecting to http://localhost:1234).
+1. Make sure Node.js 24+ is installed from nodejs.org.
+2. Go to the Releases section on the right side of this repository and download Source code (zip) from the latest release.
+3. Extract the ZIP archive to a folder on your computer.
+4. Double-click start-planner.bat inside the extracted folder.
+	* On the first launch, it will automatically install dependencies (npm install) and open http://localhost:5173 in your default browser.
+	* Keep the terminal window open while using the planner. 
+
 
 ## Setting Up the Optional AI Title Generator (LM Studio)
 
