@@ -2,7 +2,7 @@
 
 **Live Online Version:** [https://github.io](https://github.io)
 
-A customized fork of [Hollywood Animal Planner](https://github.com) built on top of [oleksii-lukin's fork](https://github.com). For full base documentation and original features, please refer to the [original repository](https://github.com).
+A customized fork of [Hollywood Animal Planner](https://github.com/userbig/hollywood-animal-planner) built on top of [oleksii-lukin's fork](https://github.com/oleksii-lukin/hollywood-animal-planner). For full base documentation and original features, please refer to the [original repository](https://github.com/userbig/hollywood-animal-planner).
 
 ## What's New in This Version
 
