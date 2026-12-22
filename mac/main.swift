@@ -1,5 +1,38 @@
 import Cocoa
 import WebKit
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// One line of text from a model on this Mac: LM Studio or Ollama when open, otherwise Apple's own.
+enum Titles {
+    static func json(_ url: String, _ body: [String: Any]? = nil, wait: Double) async -> [String: Any]? {
+        var request = URLRequest(url: URL(string: url)!, timeoutInterval: wait)
+        if let body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        guard let (data, answer) = try? await URLSession.shared.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    static func ask(_ system: String, _ prompt: String) async -> String? {
+        for base in ["http://127.0.0.1:1234/v1", "http://127.0.0.1:11434/v1"] {
+            let models = await json(base + "/models", wait: 0.8)?["data"] as? [[String: Any]] ?? []
+            guard let model = models.compactMap({ $0["id"] as? String }).first(where: { !$0.lowercased().contains("embed") }) else { continue }
+            let talk = [["role": "system", "content": system], ["role": "user", "content": prompt]]
+            let answer = await json(base + "/chat/completions", ["model": model, "messages": talk, "temperature": 0.9, "max_tokens": 200], wait: 20)
+            if let text = ((answer?["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String { return text }
+        }
+        #if canImport(FoundationModels)
+        if #available(macOS 26, *), case .available = SystemLanguageModel.default.availability {
+            return try? await LanguageModelSession(instructions: system).respond(to: prompt, options: GenerationOptions(temperature: 0.9, maximumResponseTokens: 24)).content
+        }
+        #endif
+        return nil
+    }
+}
 
 /// Reads the game, the installed mods and the saves for the page. Never writes to them.
 final class GameFiles: NSObject, WKURLSchemeHandler {
@@ -64,20 +97,29 @@ final class GameFiles: NSObject, WKURLSchemeHandler {
         let parts = url.path.split(separator: "/").map(String.init)
         let id = ObjectIdentifier(task)
         stopped.remove(id)
+        if parts == ["host", "title"] {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            // URLSearchParams writes spaces as plus signs.
+            let value = { (name: String) in (query.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "+", with: " ") }
+            Task { @MainActor in finish(task, id, url, await Titles.ask(value("system"), value("prompt")).map { Data($0.utf8) }, "text/plain") }
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let host = parts.first == "host"
             let path = parts.isEmpty ? "index.html" : parts.joined(separator: "/")
             let body = host ? answer(Array(parts.dropFirst())) : parts.contains("..") ? nil : try? Data(contentsOf: web.appendingPathComponent(path))
             let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "webp": "image/webp"]
             let type = host ? "application/json" : types[(path as NSString).pathExtension] ?? "application/json"
-            let head = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type + (type == "image/webp" ? "" : "; charset=utf-8"), "Cache-Control": "no-store"])!
-            DispatchQueue.main.async { [self] in
-                if stopped.remove(id) != nil { return }
-                task.didReceive(head)
-                task.didReceive(body ?? Data())
-                task.didFinish()
-            }
+            DispatchQueue.main.async { [self] in finish(task, id, url, body, type) }
         }
+    }
+    /// A task the page gave up on must not be answered.
+    func finish(_ task: WKURLSchemeTask, _ id: ObjectIdentifier, _ url: URL, _ body: Data?, _ type: String) {
+        if stopped.remove(id) != nil { return }
+        let head = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type + (type == "image/webp" ? "" : "; charset=utf-8"), "Cache-Control": "no-store"])!
+        task.didReceive(head)
+        task.didReceive(body ?? Data())
+        task.didFinish()
     }
     func webView(_ view: WKWebView, stop task: WKURLSchemeTask) { stopped.insert(ObjectIdentifier(task)) }
 }

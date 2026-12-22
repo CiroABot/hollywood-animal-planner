@@ -6,7 +6,8 @@ import { GROUP_KEY } from '../words'
 
 const floor = (v: number) => { const n = Math.floor(v * 100 + 1e-6) / 10; return n >= 10 ? '10' : n.toFixed(1) }
 const scores = computed(() => [['QUALITY', result.value!.quality], ['RESULT_ARTISTIC', result.value!.art], ['RESULT_COMMERCIAL', result.value!.commercial]] as const)
-const capped = computed(() => scores.value.some(s => s[1] >= result.value!.cap - 1e-6) && result.value!.cap < 1)
+const capped = computed(() => scores.value.some((s, i) => s[1] >= result.value!.caps[i] - 1e-6 && result.value!.caps[i] < 1))
+const limit = computed(() => [...new Set(result.value!.caps)].length > 1 ? result.value!.caps.map(c => c * 10).join(' / ') : String(result.value!.caps[0] * 10))
 const agencies = computed(() => rankAgencies(game.value!, result.value!, career.value?.agencies ?? null).slice(0, 4))
 const holidays = computed(() => rankHolidays(game.value!, result.value!).slice(0, 3))
 const part = (list: { value: number }[], v: number) => (list[0].value > 0 ? (v / list[0].value) * 100 : 0) + '%'
@@ -19,7 +20,7 @@ const clashes = computed(() => result.value!.clashes.slice(0, 6))
     <div class="scores">
       <div v-for="[key, v] in scores" :key="key"><b>{{ isEmpty ? '–' : floor(v) }}</b><span>{{ words.game(key) }}</span></div>
     </div>
-    <p v-if="capped && !isEmpty" class="limit">{{ words.game('MARKS_CAP_SCRIPT_SCREEN_CAPTION') }}: {{ (result.cap * 10).toFixed(0) }}</p>
+    <p v-if="capped && !isEmpty" class="limit">{{ words.game('MARKS_CAP_SCRIPT_SCREEN_CAPTION') }}: {{ limit }}</p>
     <template v-if="!isEmpty">
       <template v-if="clashes.length">
         <h3>{{ words.own('clashes') }}</h3>

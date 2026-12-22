@@ -9,13 +9,13 @@ if (!status.game) throw new Error('Jogo não encontrado. Defina HA_GAME com a pa
 const files = { tags: 'TagData', fit: 'TagCompatibilityData', weights: 'TagsAudienceWeights', pairs: 'GenrePairs', audience: 'AudienceGroups', agencies: 'AdsAgents', holidays: 'Holidays' }
 const base = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, get(`config/${f}.json`)]))
 for (const row of Object.values(base.fit)) for (const k in row) row[k] = +row[k]
-const used = /^(max_|negative_|script_content|genres_|release_magic|min_genre|ads_efficiency$|all_audience|base_audience|art_audience|com_audience)/
+const used = /^(max_|negative_|script_content|genres_|release_magic|min_genre|ads_efficiency$|all_audience|trash_baseline|trash_second|base_audience|art_audience|com_audience)/
 base.variables = Object.fromEntries(Object.entries(get('config/GameVariables.json')).filter(([k]) => used.test(k)))
 base.elements = status.mods.includes('elements') ? get('mod/elements.json') : null
 fs.mkdirSync(out, { recursive: true })
 fs.writeFileSync(new URL('game.json', out), JSON.stringify(base))
 const names = status.mods.includes('names') ? get('mod/names.json') : null
-const src = ['words.ts', 'components/Picker.vue', 'components/Sheet.vue', 'components/Results.vue', 'App.vue'].map(f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join()
+const src = ['words.ts', 'App.vue', ...fs.readdirSync(new URL('../src/components/', import.meta.url)).map(f => 'components/' + f)].map(f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join()
 const labels = new Set(src.match(/\b[A-Z][A-Z_]{2,}\b/g))
 for (const lang of ['ENG', 'PTB']) {
   const t = get('text/' + lang)

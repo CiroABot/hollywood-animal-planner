@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { kindOf, shift } from '../game/engine'
 import { KINDS, type Element } from '../game/types'
-import { banned, fill, full, game, isEmpty, reset, script, slots, toggle, ui, wear, words } from '../state'
+import { clear, keep, note, open, saved, suggest, title, titling } from '../films'
+import { banned, fill, full, game, isEmpty, script, slots, toggle, ui, wear, words } from '../state'
 import { KIND_KEY } from '../words'
 import Picture from './Picture.vue'
 
@@ -19,8 +20,14 @@ const nudge = (id: string, by: number) => (script.value = shift(game.value!, scr
       <span class="count" :class="{ over: script.content.length > slots }">{{ script.content.length }}/{{ slots }}</span>
       <span class="space" />
       <button :disabled="done" @click="fill">{{ words.own('fill') }}</button>
-      <button :disabled="isEmpty" @click="reset">{{ words.game('RESET_CINEMA_SETTING_BUTTON') }}</button>
+      <button :disabled="isEmpty && !title && !open" @click="clear">{{ words.game('RESET_CINEMA_SETTING_BUTTON') }}</button>
     </div>
+    <div class="naming">
+      <input v-model="title" :placeholder="words.own('name')" spellcheck="false" maxlength="60" />
+      <button :disabled="isEmpty || titling.has('open')" :class="{ waiting: titling.has('open') }" @click="suggest(null)">{{ words.own('write') }}</button>
+      <button :disabled="isEmpty || saved" @click="keep">{{ words.game('SAVE') }}</button>
+    </div>
+    <p v-if="note" class="bad">{{ words.own(note) }}</p>
     <div v-for="r in rows" :key="r.kind" class="row">
       <button class="kind" @click="ui.kind = r.kind; ui.query = ''">{{ words.game(KIND_KEY[r.kind]) }}</button>
       <div class="picks">

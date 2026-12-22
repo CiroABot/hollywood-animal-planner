@@ -59,7 +59,6 @@ export function buildGame(raw: Sources): Game {
   const text = (key: string) => plain(s.text[key] ?? '')
   const elements: Element[] = []
   for (const [id, t] of Object.entries(s.tags)) {
-    if (t.behaviours & TRASH) continue
     const need = (t.scoreConditions as Json[]).map(c => /^NOT CATEGORY:(\w+):/.exec(c.condition) && c.affectedScore === 0 && { kind: RegExp.$1.toLowerCase() as Kind, value: num(c.value) }).find(Boolean)
     const from = />=?(?:\d\d-\d\d-)?(\d{4})/.exec(t.parameters?.Condition ?? '')
     const other = /DATE:(\d{4})$/.exec(t.parameters?.Condition ?? '')
@@ -70,6 +69,7 @@ export function buildGame(raw: Sources): Game {
       art: num(t.artValue), commercial: num(t.commercialValue),
       weights: GROUPS.map(g => num(s.weights[id]?.weights?.[g])),
       needs: need || null,
+      trash: (t.behaviours & TRASH) > 0,
       year: +(from?.[1] ?? other?.[1] ?? 0),
     })
   }
@@ -91,7 +91,7 @@ export function buildGame(raw: Sources): Game {
       groupCap: num(v('max_value_change_per_tag_type_group')), negativeGenre: num(v('negative_genres_weight')), negativeSetting: num(v('negative_setting_weight')), negativeContent: num(v('negative_content_weight')),
       bonusFactor: num(v('script_content_tag_compatibility_bonus_sum_multiplier')), penaltyFactor: num(v('script_content_tag_compatibility_penalty_sum_multiplier')),
       pairSum: num(v('genres_pair_sum')), pairMin: num(v('genres_pair_min')), singleMin: num(v('genres_unpaired_min')),
-      audienceScale: num(v('release_magic_number')), minFraction: num(v('min_genre_fraction')),
+      audienceScale: num(v('release_magic_number')), trashBase: num(v('trash_baseline_modificator')), trashSecond: num(v('trash_second_tag_power')), minFraction: num(v('min_genre_fraction')),
       reach: ['base', 'art', 'com'].map(k => people * num(v(k + '_audience_fraction'))), agencyPower: list('ads_efficiency'),
     },
     shares: GROUPS.map(g => vowel.map(k => num(s.audience[g]?.[k]))),

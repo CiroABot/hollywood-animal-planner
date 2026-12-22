@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import Board from './components/Board.vue'
 import Picker from './components/Picker.vue'
+import Plan from './components/Plan.vue'
 import Results from './components/Results.vue'
 import Sheet from './components/Sheet.vue'
 import { career, follow, game, openSave, saves, sync, ui, words } from './state'
@@ -18,6 +20,11 @@ function drop(e: DragEvent) { const f = e.dataTransfer?.files[0]; if (f) void op
     <header>
       <h1>{{ career?.studio || 'Hollywood Animal' }}</h1>
       <span v-if="date" class="date">{{ date }}</span>
+      <nav v-if="game" class="views">
+        <button :class="{ on: ui.view === 'script' }" @click="ui.view = 'script'">{{ words.game('STAGE_SCRIPT') }}</button>
+        <button :class="{ on: ui.view === 'board' }" @click="ui.view = 'board'">{{ words.own('board') }}</button>
+        <button :class="{ on: ui.view === 'plan' }" @click="ui.view = 'plan'">{{ words.own('plan') }}</button>
+      </nav>
       <span class="space" />
       <span v-if="ui.error === 'badSave'" class="bad">{{ words.own('badSave') }}</span>
       <select v-if="ui.live && saves.length" :value="ui.current" @change="follow(($event.target as HTMLSelectElement).value)">
@@ -25,7 +32,9 @@ function drop(e: DragEvent) { const f = e.dataTransfer?.files[0]; if (f) void op
       </select>
       <label v-else-if="game && !ui.live" class="button">{{ words.game('BUTTON_LOAD_SAVE') }}<input type="file" accept=".json" hidden @change="pick" /></label>
     </header>
-    <main v-if="game">
+    <Board v-if="game && ui.view === 'board'" />
+    <Plan v-else-if="game && ui.view === 'plan'" />
+    <main v-else-if="game">
       <Picker />
       <section class="side"><Sheet /><Results /></section>
     </main>

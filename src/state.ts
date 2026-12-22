@@ -13,7 +13,9 @@ export const game = shallowRef<Game | null>(null)
 export const career = shallowRef<Career | null>(null)
 export const saves = shallowRef<host.Status['saves']>([])
 export const ui = reactive({
+  view: 'script' as 'script' | 'board' | 'plan',
   kind: 'genre' as Kind,
+  trash: false,
   query: '',
   owned: stored.owned ?? true,
   skill: typeof stored.skill === 'number' ? stored.skill : 5,
@@ -25,7 +27,8 @@ export const ui = reactive({
   error: '' as '' | 'noData' | 'badSave',
   loading: true,
 })
-export const script = shallowRef<Script>(stored.script ?? { genres: [], setting: null, content: [] })
+export const EMPTY: Script = { genres: [], setting: null, content: [] }
+export const script = shallowRef<Script>(stored.script ?? EMPTY)
 watch([script, () => ui.skill, () => ui.owned], () => localStorage.setItem(KEY, JSON.stringify({ script: script.value, skill: ui.skill, owned: ui.owned })))
 
 export const words = computed(() => wording(game.value, ui.language))
@@ -35,7 +38,7 @@ export const result = computed(() => game.value && rate(game.value, script.value
 export const isEmpty = computed(() => !script.value.genres.length && !script.value.setting && !script.value.content.length)
 
 /** Unfinished elements have dates past the end of the game. */
-const reachable = (e: Element) => e.year < 1950
+const reachable = (e: Element) => e.trash || e.year < 1950
 export const pool = computed(() => {
   if (!game.value) return []
   const c = career.value
@@ -46,10 +49,16 @@ export const wear = (id: string) => freshness(career.value?.uses.get(id) ?? 0)
 export const banned = (id: string) => career.value?.banned.has(id) ?? false
 export const full = computed(() => script.value.content.length >= slots.value)
 
+/** Planning ahead of the policy, count on its best. */
+export const trashSlots = computed(() => career.value?.trash || 2)
 /** False when there is no room left for it. */
 export function fits(e: Element) {
   if (chosen.value.has(e.id) || e.kind === 'setting') return true
   if (e.kind === 'genre') return script.value.genres.length < 4
+  if (e.trash) {
+    const others = script.value.content.map(id => game.value!.byId.get(id)!).filter(o => o.trash && !(single(e.kind) && o.kind === e.kind))
+    if (others.length >= trashSlots.value) return false
+  }
   return !full.value || (single(e.kind) && kindOf(game.value!, script.value, e.kind).length > 0)
 }
 export const options = computed(() => {
@@ -58,7 +67,7 @@ export const options = computed(() => {
   const query = fold(ui.query)
   const now = result.value.open
   return pool.value
-    .filter(e => (query ? fold(e.name).includes(query) : e.kind === ui.kind))
+    .filter(e => (query ? fold(e.name).includes(query) : e.kind === ui.kind && e.trash === ui.trash))
     .map(e => {
       const picked = chosen.value.has(e.id)
       const other = picked ? remove(script.value, e.id) : add(g, script.value, e.id)
@@ -67,7 +76,7 @@ export const options = computed(() => {
     })
     .sort((a, b) => +b.picked - +a.picked || (b.change ?? 0) - (a.change ?? 0) || a.e.name.localeCompare(b.e.name))
 })
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
 export function toggle(e: Element) {
   if (!game.value) return
@@ -76,18 +85,22 @@ export function toggle(e: Element) {
 }
 export function fill() {
   if (!game.value) return
-  const best = pool.value.filter(e => e.kind === 'genre' || e.kind === 'setting' || (wear(e.id) === 'fresh' && !banned(e.id)))
+  const best = pool.value.filter(e => !e.trash && (e.kind === 'genre' || e.kind === 'setting' || (wear(e.id) === 'fresh' && !banned(e.id))))
   script.value = complete(game.value, script.value, skill.value, slots.value, best)
 }
-export const reset = () => void (script.value = { genres: [], setting: null, content: [] })
+export const hasTrash = computed(() => pool.value.some(e => e.trash))
+
+/** Leaves out what the game no longer has, when a mod is removed. */
+export function known(g: Game, s: Script): Script {
+  const has = (id: string) => g.byId.has(id)
+  if (s.genres.every(x => has(x.id)) && s.content.every(has) && (!s.setting || has(s.setting))) return s
+  const genres = s.genres.filter(x => !has(x.id)).reduce((a, x) => remove(a, x.id), s).genres
+  return { genres, setting: s.setting && has(s.setting) ? s.setting : null, content: s.content.filter(has) }
+}
 
 function use(g: Game) {
   game.value = g
-  const known = (id: string) => g.byId.has(id)
-  const s = script.value
-  if (s.genres.every(x => known(x.id)) && s.content.every(known) && (!s.setting || known(s.setting))) return
-  s.genres.filter(x => !known(x.id)).forEach(x => (script.value = remove(script.value, x.id)))
-  script.value = { ...script.value, setting: s.setting && known(s.setting) ? s.setting : null, content: s.content.filter(known) }
+  script.value = known(g, script.value)
 }
 
 let stamp = ''

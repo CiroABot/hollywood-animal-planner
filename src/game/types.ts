@@ -15,6 +15,8 @@ export interface Element {
   weights: number[]
   /** Score lost when the script has nobody of this kind. */
   needs: { kind: Kind; value: number } | null
+  /** Made up in the Trash Pit; a film with one of these is a trash film. */
+  trash: boolean
   /** First year it can turn up, or 0 when only the story hands it out. */
   year: number
 }
@@ -34,6 +36,8 @@ export interface Rules {
   singleMin: number
   audienceScale: number
   minFraction: number
+  trashBase: number
+  trashSecond: number
   reach: number[]
   agencyPower: number[]
 }
@@ -69,4 +73,30 @@ export interface Career {
   /** Films with each element over the last 500 days. */
   uses: Map<string, number>
   agencies: Set<string>
+  /** Trash elements allowed in one script by the studio's policy. */
+  trash: number
+  films: GameFilm[]
+}
+
+/** A film of the studio, as the save has it. */
+export interface GameFilm {
+  id: string
+  title: string
+  stage: number
+  out: boolean
+  release: Date | null
+  script: Script
+  /** Quality, artistic, commercial. */
+  scores: [number, number, number] | null
+}
+
+/** A script kept by the player. */
+export interface Film {
+  id: string
+  title: string
+  script: Script
+  added: number
+  /** Written by the release plan, not by the player. */
+  auto: boolean
+  released: boolean
 }

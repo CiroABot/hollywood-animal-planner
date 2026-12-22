@@ -2,7 +2,12 @@ import { GROUPS, type Element, type Game, type Kind, type Script } from './types
 
 /** Best rating a script may get by its number of story elements (Constants.MAX_SCRIPT_BASELINE). */
 const CAPS = [0, 0.5, 0.5, 0.5, 0.5, 0.6, 0.6, 0.7, 0.7, 0.8, 1]
-export const cap = (amount: number) => CAPS[Math.min(amount, CAPS.length - 1)]
+/** Quality, artistic and commercial. Trash films have limits of their own (MoviesManager.GetMaxValueForMovieData). */
+export function caps(amount: number, trash: boolean): [number, number, number] {
+  if (trash) return [0.6, 0.3, 0.6]
+  const c = CAPS[Math.min(amount, CAPS.length - 1)]
+  return [c, c, c]
+}
 
 export interface Result {
   quality: number
@@ -10,7 +15,8 @@ export interface Result {
   commercial: number
   /** Before the cap and the 0-10 clamp, for comparing options. */
   open: number
-  cap: number
+  caps: [number, number, number]
+  trash: boolean
   audience: number[]
   clashes: { a: Element; b: Element; value: number }[]
 }
@@ -19,9 +25,9 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
 /**
  * The game's own sum (MovieProcessor.CalculateScript*Score).
- * `always` applies every score condition, as the game does when it rates a script without a film.
+ * `loose` rates a script that belongs to no film: the game then applies every score condition and forgets the trash penalty.
  */
-export function rate(game: Game, script: Script, skill: number, always = false): Result {
+export function rate(game: Game, script: Script, skill: number, loose = false): Result {
   const { rules, fit } = game
   const size = game.elements.length
   const genres = script.genres.map(g => ({ e: game.byId.get(g.id)!, share: g.share })).filter(g => g.e)
@@ -70,17 +76,22 @@ export function rate(game: Game, script: Script, skill: number, always = false):
   compatibility *= compatibility >= 0 ? rules.bonusFactor : rules.penaltyFactor
 
   let base = first + compatibility
-  for (const e of list) if (e.needs && (always || !content.some(c => c.kind === e.needs!.kind && c !== e))) base += e.needs.value
+  for (const e of list) if (e.needs && (loose || !content.some(c => c.kind === e.needs!.kind && c !== e))) base += e.needs.value
+  const trash = content.some(e => e.trash)
+  if (trash && !loose) base = clamp01(base) * rules.trashBase
   const second = clamp01(base)
 
   const clash = first > 0 ? -negative / (first * rules.penalty) : 0
   const bonus = (v: number) => (v / rules.maxScore) * (v >= 0 ? 1 - clash : 1 + clash)
   const group = (sum: number) => Math.max(-rules.groupCap, Math.min(rules.groupCap, sum))
   const [genreArt, genreCommercial] = genreBonus(game, genres)
-  const art = bonus(genreArt) + group(setting ? bonus(setting.art) : 0) + group(content.reduce((s, e) => s + bonus(e.art), 0))
-  const commercial = bonus(genreCommercial) + group(setting ? bonus(setting.commercial) : 0) + group(content.reduce((s, e) => s + bonus(e.commercial), 0))
+  // A second trash element counts for less.
+  const firstTrash = content.find(e => e.trash)
+  const power = (e: Element) => (e.trash && e !== firstTrash ? rules.trashSecond : 1)
+  const art = bonus(genreArt) + group(setting ? bonus(setting.art) : 0) + group(content.reduce((s, e) => s + bonus(e.art * power(e)), 0))
+  const commercial = bonus(genreCommercial) + group(setting ? bonus(setting.commercial) : 0) + group(content.reduce((s, e) => s + bonus(e.commercial * power(e)), 0))
 
-  const limit = cap(content.length)
+  const limit = caps(content.length, trash)
   const clashes: Result['clashes'] = []
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++) {
@@ -90,11 +101,12 @@ export function rate(game: Game, script: Script, skill: number, always = false):
   clashes.sort((x, y) => x.value - y.value)
 
   return {
-    quality: Math.min(second, limit),
-    art: Math.min(clamp01(second + art), limit),
-    commercial: Math.min(clamp01(second + commercial), limit),
+    quality: Math.min(second, limit[0]),
+    art: Math.min(clamp01(second + art), limit[1]),
+    commercial: Math.min(clamp01(second + commercial), limit[2]),
     open: base + (art + commercial) / 2,
-    cap: limit,
+    caps: limit,
+    trash,
     audience: audience(game, list, share),
     clashes,
   }

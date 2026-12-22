@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { ask } from './titles.mjs'
 
 const home = os.homedir()
 const mac = process.platform === 'darwin'
@@ -61,6 +62,14 @@ export function answer(url) {
 
 export function handle(req, res) {
   if (!req.url.startsWith('/host/')) return false
+  if (req.url.startsWith('/host/title?')) {
+    const q = new URL(req.url, 'http://x').searchParams
+    void ask(q.get('system') ?? '', q.get('prompt') ?? '').then(t => {
+      res.writeHead(t == null ? 404 : 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(t ?? '')
+    })
+    return true
+  }
   const body = answer(req.url)
   res.writeHead(body == null ? 404 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
   res.end(body ?? 'null')
