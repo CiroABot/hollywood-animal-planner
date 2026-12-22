@@ -1,8 +1,6 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [custom-version]
   workflow_dispatch:
 
 permissions:
@@ -28,10 +26,10 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Build WASM
-        run: npm run wasm:build
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
